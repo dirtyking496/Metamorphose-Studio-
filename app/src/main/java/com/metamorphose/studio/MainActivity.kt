@@ -1,6 +1,12 @@
 package com.metamorphose.studio
 
 import android.os.Bundle
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.metamorphose.studio.ai.AiEngineRegistry
+import com.metamorphose.studio.ai.EngineState
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -31,6 +37,11 @@ class MainActivity:ComponentActivity(){
 @Composable
 private fun StudioApp(){
  var tab by remember{mutableStateOf("Accueil")}
+ val context = LocalContext.current
+ val aiRegistry = remember(context) { AiEngineRegistry(context) }
+ var engineStates by remember { mutableStateOf<List<EngineState>>(emptyList()) }
+ LaunchedEffect(aiRegistry) { engineStates = withContext(Dispatchers.IO) { aiRegistry.initialize() } }
+ DisposableEffect(aiRegistry) { onDispose { aiRegistry.close() } }
  MaterialTheme(colorScheme=lightColorScheme(primary=Blue,background=Silver,surface=Color.White)){
   Scaffold(containerColor=Silver,bottomBar={
    NavigationBar(containerColor=Color.White){
@@ -53,6 +64,7 @@ private fun StudioApp(){
      "Montage"->InfoPanel("Video Studio","Le pipeline Media3 est déclaré dans le projet. Le découpage, les effets et l'export doivent encore être reliés à l'interface.")
      "Voix"->VoicePanel()
     }
+    AiStatusPanel(engineStates)
    }
   }
  }
@@ -110,5 +122,25 @@ private fun StudioApp(){
   voices.forEach{voice->Card(onClick={selected=voice},colors=CardDefaults.cardColors(containerColor=if(selected==voice)Color(0xFFD9EDFF)else Color.White)){
    Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.GraphicEq,null,tint=Blue);Spacer(Modifier.width(12.dp));Text(voice,Modifier.weight(1f),color=Navy);if(selected==voice)Icon(Icons.Default.CheckCircle,null,tint=Blue)}
   }}
+ }
+}
+@Composable
+private fun AiStatusPanel(states: List<EngineState>) {
+ Surface(color=Color.White,shape=RoundedCornerShape(18.dp)) {
+  Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+   Text("MOTEURS IA LOCAUX",fontWeight=FontWeight.Bold,color=Navy)
+   if (states.isEmpty()) Text("Initialisation du runtime IA…",fontSize=12.sp,color=Color.Gray)
+   states.forEach { state ->
+    Row(verticalAlignment=Alignment.CenterVertically) {
+     Icon(if(state.ready) Icons.Default.CheckCircle else Icons.Default.HourglassEmpty,null,
+       tint=if(state.ready) Color(0xFF16834A) else Color(0xFFB7791F))
+     Spacer(Modifier.width(8.dp))
+     Column(Modifier.weight(1f)) {
+      Text(state.engine.label,fontWeight=FontWeight.SemiBold,color=Navy,fontSize=13.sp)
+      Text(state.detail,fontSize=10.sp,color=Color.Gray)
+     }
+    }
+   }
+  }
  }
 }
