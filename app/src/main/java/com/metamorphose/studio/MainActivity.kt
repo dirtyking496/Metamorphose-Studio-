@@ -1,6 +1,13 @@
 package com.metamorphose.studio
 
 import android.os.Bundle
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -8,6 +15,8 @@ import kotlinx.coroutines.withContext
 import com.metamorphose.studio.ai.AiEngineRegistry
 import com.metamorphose.studio.ai.EngineState
 import com.metamorphose.studio.ai.ImportedVideoStudio
+import com.metamorphose.studio.ai.FaceStylizationEngine
+import com.metamorphose.studio.ai.FaceStyleModel
 import com.metamorphose.studio.ai.LiveFaceCamera
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -103,16 +112,49 @@ private fun StudioApp(){
  }
 }
 @Composable private fun ModelPanel(){
- val models=listOf("Chrome","Bleu cristal","Masque géométrique","Visage fantaisie","Cyber","Portrait importé")
- var selected by remember{mutableStateOf("Chrome")}
+ val context = LocalContext.current
+ val models = FaceStyleModel.values().toList()
+ var selected by remember { mutableStateOf(FaceStyleModel.COLOR_SKETCH) }
+ var source by remember { mutableStateOf<android.net.Uri?>(null) }
+ var result by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+ var status by remember { mutableStateOf("Choisissez une photo pour appliquer un vrai modèle IA.") }
+ var working by remember { mutableStateOf(false) }
+ val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+  source = uri
+  result = null
+  if (uri != null) status = "Photo importée. Prête pour la stylisation."
+ }
  Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-  Text("FACE MODELS",fontWeight=FontWeight.Bold,color=Navy)
-  Text("Choisissez un style. La détection faciale en direct est disponible; le rendu de remplacement IA attend les modèles de transformation.",fontSize=12.sp,color=Color.Gray)
-  LazyVerticalGrid(columns=GridCells.Fixed(2),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-   items(models){model->Card(onClick={selected=model},colors=CardDefaults.cardColors(containerColor=if(selected==model)Color(0xFFD9EDFF) else Color.White)){
-    Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.Face,null,tint=Blue);Text(model,color=Navy,fontWeight=FontWeight.SemiBold);if(selected==model)Text("Sélectionné",color=Blue,fontSize=11.sp)}
-   }}
+  Text("MODÈLES DE TRANSFORMATION IA",fontWeight=FontWeight.Bold,color=Navy)
+  Text("Trois modèles neuronaux MediaPipe : croquis couleur, encre couleur et peinture à l'huile. Ces modèles stylisent réellement les pixels du visage; ils ne remplacent pas l'identité.",fontSize=12.sp,color=Color.Gray)
+  models.forEach { model ->
+   Card(onClick={selected=model;result=null},colors=CardDefaults.cardColors(containerColor=if(selected==model)Color(0xFFD9EDFF) else Color.White)){
+    Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+     Icon(Icons.Default.Face,null,tint=Blue);Spacer(Modifier.width(12.dp))
+     Text(model.label,Modifier.weight(1f),color=Navy,fontWeight=FontWeight.SemiBold)
+     if(selected==model) Icon(Icons.Default.CheckCircle,null,tint=Blue)
+    }
+   }
   }
+  Button(onClick={picker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text(if(source==null)"Choisir une photo" else "Changer la photo")}
+  Button(enabled=source!=null && !working,onClick={
+   working=true;status="Exécution du modèle IA…"
+   kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
+    try {
+     val bitmap = withContext(Dispatchers.IO) {
+      context.contentResolver.openInputStream(source!!)?.use { BitmapFactory.decodeStream(it) }
+     } ?: error("Image illisible")
+     val styled = withContext(Dispatchers.Default) {
+      FaceStylizationEngine(context,selected).use { it.stylize(bitmap) }
+     }
+     result=styled
+     status=if(styled==null)"Aucun visage détecté dans cette photo." else "Stylisation IA terminée."
+    } catch(e:Exception) { status="Modèle indisponible : ${e.message ?: e.javaClass.simpleName}" }
+    finally { working=false }
+   }
+  },modifier=Modifier.fillMaxWidth()){Text(if(working)"Traitement…" "Appliquer la transformation IA")}
+  result?.let { Image(bitmap=it.asImageBitmap(),contentDescription="Portrait stylisé par IA",modifier=Modifier.fillMaxWidth().heightIn(max=420.dp)) }
+  Text(status,fontSize=12.sp,color=Blue)
  }
 }
 @Composable private fun VoicePanel(){
