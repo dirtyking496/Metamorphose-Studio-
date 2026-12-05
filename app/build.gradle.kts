@@ -40,6 +40,37 @@ dependencies {
     implementation("androidx.media3:media3-effect:1.5.1")
 }
 
+
+val faceStylizerModels = mapOf(
+    "face_stylizer_color_sketch.task" to "https://storage.googleapis.com/mediapipe-models/face_stylizer/blaze_face_stylizer/float32/latest/face_stylizer_color_sketch.task",
+    "face_stylizer_color_ink.task" to "https://storage.googleapis.com/mediapipe-models/face_stylizer/blaze_face_stylizer/float32/latest/face_stylizer_color_ink.task",
+    "face_stylizer_oil_painting.task" to "https://storage.googleapis.com/mediapipe-models/face_stylizer/blaze_face_stylizer/float32/latest/face_stylizer_oil_painting.task"
+)
+val downloadFaceStylizerModels by tasks.registering {
+    val targets = faceStylizerModels.keys.map { layout.projectDirectory.file("src/main/assets/$it") }
+    outputs.files(targets)
+    doLast {
+        faceStylizerModels.forEach { (name, source) ->
+            val target = layout.projectDirectory.file("src/main/assets/$name").asFile
+            if (!target.exists() || target.length() < 100_000L) {
+                target.parentFile.mkdirs()
+                val temporary = target.resolveSibling("$name.download")
+                try {
+                    java.net.URL(source).openStream().use { input ->
+                        temporary.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    check(temporary.length() >= 100_000L) { "Face Stylizer download incomplete: $name" }
+                    check(temporary.renameTo(target)) { "Cannot install model asset: $name" }
+                } finally { temporary.delete() }
+            }
+            check(target.length() >= 100_000L) { "Face Stylizer model missing or invalid: $name" }
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(target.readBytes()).joinToString("") { "%02x".format(it) }
+            logger.lifecycle("Face Stylizer asset $name SHA-256 $digest")
+        }
+    }
+}
+
 // Fetch the official Apache-2.0 MediaPipe Face Landmarker model and verify its checksum.
 val downloadFaceLandmarker by tasks.registering {
     val modelFile = layout.projectDirectory.file("src/main/assets/face_landmarker.task")
@@ -57,4 +88,4 @@ val downloadFaceLandmarker by tasks.registering {
         check(digest == expected) { "Face Landmarker model checksum mismatch: $digest" }
     }
 }
-tasks.named("preBuild").configure { dependsOn(downloadFaceLandmarker) }
+tasks.named("preBuild").configure { dependsOn(downloadFaceLandmarker, downloadFaceStylizerModels) }
