@@ -32,9 +32,29 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.1")
     implementation("androidx.camera:camera-view:1.4.1")
     implementation("com.google.mlkit:face-detection:16.1.7")
+    implementation("com.google.mediapipe:tasks-vision:0.10.21")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
     implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.media3:media3-effect:1.5.1")
 }
+
+// Fetch the official Apache-2.0 MediaPipe Face Landmarker model and verify its checksum.
+val downloadFaceLandmarker by tasks.registering {
+    val modelFile = layout.projectDirectory.file("src/main/assets/face_landmarker.task")
+    outputs.file(modelFile)
+    doLast {
+        val target = modelFile.asFile
+        if (!target.exists()) {
+            target.parentFile.mkdirs()
+            val url = java.net.URL("https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task")
+            url.openStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+        }
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(target.readBytes()).joinToString("") { "%02x".format(it) }
+        val expected = "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
+        check(digest == expected) { "Face Landmarker model checksum mismatch: $digest" }
+    }
+}
+tasks.named("preBuild").configure { dependsOn(downloadFaceLandmarker) }
