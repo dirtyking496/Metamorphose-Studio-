@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.metamorphose.studio.ai.AiEngineRegistry
 import com.metamorphose.studio.ai.EngineState
+import com.metamorphose.studio.ai.ImportedVideoStudio
 import com.metamorphose.studio.ai.LiveFaceCamera
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -62,7 +63,7 @@ private fun StudioApp(){
      "Accueil"->HomePanel(onTab={tab=it})
      "Caméra"->LiveFaceCamera()
      "Visages"->ModelPanel()
-     "Montage"->InfoPanel("Video Studio","Le pipeline Media3 est déclaré dans le projet. Le découpage, les effets et l'export doivent encore être reliés à l'interface.")
+     "Montage"->ImportedVideoStudio()
      "Voix"->VoicePanel()
     }
     AiStatusPanel(engineStates)
