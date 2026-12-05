@@ -3,6 +3,7 @@ package com.metamorphose.studio.ai
 import android.content.Context
 import android.graphics.Bitmap
 import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.framework.image.BitmapExtractor
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.facestylizer.FaceStylizer
@@ -28,9 +29,18 @@ class FaceStylizationEngine(context: Context, model: FaceStyleModel) : Closeable
 
     fun stylize(input: Bitmap): Bitmap? {
         require(!input.isRecycled) { "Input bitmap has already been recycled" }
-        val result = stylizer.stylize(BitmapImageBuilder(input).build())
-        val output = result.stylizedImage().orElse(null) ?: return null
-        return output.bitmap?.copy(Bitmap.Config.ARGB_8888, false)
+        val inputImage = BitmapImageBuilder(input).build()
+        try {
+            val result = stylizer.stylize(inputImage)
+            val output = result.stylizedImage().orElse(null) ?: return null
+            try {
+                BitmapExtractor.extract(output).copy(Bitmap.Config.ARGB_8888, false)
+            } finally {
+                output.close()
+            }
+        } finally {
+            inputImage.close()
+        }
     }
 
     override fun close() = stylizer.close()
