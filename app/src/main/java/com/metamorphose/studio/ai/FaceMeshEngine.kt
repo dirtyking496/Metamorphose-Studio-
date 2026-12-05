@@ -30,8 +30,13 @@ class FaceMeshEngine(context: Context) : AutoCloseable {
     }
 
     fun detectVideoFrame(bitmap: Bitmap, timestampMs: Long): FaceLandmarkerResult {
+        require(timestampMs >= 0L) { "Timestamp must be non-negative" }
         val image = BitmapImageBuilder(bitmap).build()
-        return landmarker.detectForVideo(image, timestampMs)
+        return try {
+            landmarker.detectForVideo(image, timestampMs)
+        } finally {
+            image.close()
+        }
     }
 
     override fun close() = landmarker.close()
