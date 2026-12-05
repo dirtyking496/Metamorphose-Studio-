@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.metamorphose.studio.ai.AiEngineRegistry
 import com.metamorphose.studio.ai.EngineState
+import com.metamorphose.studio.ai.LiveFaceCamera
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -59,7 +60,7 @@ private fun StudioApp(){
     }
     when(tab){
      "Accueil"->HomePanel(onTab={tab=it})
-     "Caméra"->InfoPanel("Caméra en direct","Le module CameraX et le suivi ML Kit sont prévus dans cette base. Les effets IA temps réel restent à intégrer.")
+     "Caméra"->LiveFaceCamera()
      "Visages"->ModelPanel()
      "Montage"->InfoPanel("Video Studio","Le pipeline Media3 est déclaré dans le projet. Le découpage, les effets et l'export doivent encore être reliés à l'interface.")
      "Voix"->VoicePanel()
@@ -105,7 +106,7 @@ private fun StudioApp(){
  var selected by remember{mutableStateOf("Chrome")}
  Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
   Text("FACE MODELS",fontWeight=FontWeight.Bold,color=Navy)
-  Text("Catalogue de styles. Le rendu facial IA temps réel doit encore être branché.",fontSize=12.sp,color=Color.Gray)
+  Text("Choisissez un style. La détection faciale en direct est disponible; le rendu de remplacement IA attend les modèles de transformation.",fontSize=12.sp,color=Color.Gray)
   LazyVerticalGrid(columns=GridCells.Fixed(2),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
    items(models){model->Card(onClick={selected=model},colors=CardDefaults.cardColors(containerColor=if(selected==model)Color(0xFFD9EDFF) else Color.White)){
     Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.Face,null,tint=Blue);Text(model,color=Navy,fontWeight=FontWeight.SemiBold);if(selected==model)Text("Sélectionné",color=Blue,fontSize=11.sp)}
