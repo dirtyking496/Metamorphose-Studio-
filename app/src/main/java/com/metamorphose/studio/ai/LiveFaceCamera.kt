@@ -29,6 +29,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 private data class FaceBox(val left: Float, val top: Float, val right: Float, val bottom: Float)
+private enum class FaceLook(val title: String) { TRACK("Suivi"), NEON("Néon"), ART("Artistique"), HOLO("Halo 3D") }
 
 @Composable
 fun LiveFaceCamera(modifier: Modifier = Modifier) {
@@ -39,12 +40,17 @@ fun LiveFaceCamera(modifier: Modifier = Modifier) {
     }
     var boxes by remember { mutableStateOf(emptyList<FaceBox>()) }
     var status by remember { mutableStateOf("Prêt à démarrer") }
+    var look by remember { mutableStateOf(FaceLook.TRACK) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         granted = it
         status = if (it) "Caméra autorisée" else "Autorisation caméra refusée"
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("EFFETS EN DIRECT", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FaceLook.values().forEach { item -> FilterChip(selected = look == item, onClick = { look = item }, label = { Text(item.title) }) }
+        }
         if (!granted) {
             Text("Autorisation caméra requise pour détecter les visages.")
             Button(onClick = { permission.launch(Manifest.permission.CAMERA) }) { Text("Autoriser la caméra") }
@@ -109,17 +115,36 @@ fun LiveFaceCamera(modifier: Modifier = Modifier) {
                 )
                 Canvas(Modifier.fillMaxSize()) {
                     boxes.forEach { face ->
-                        drawRect(
-                            color = Color(0xFF16A5FF),
-                            topLeft = androidx.compose.ui.geometry.Offset(face.left * size.width, face.top * size.height),
-                            size = androidx.compose.ui.geometry.Size((face.right-face.left)*size.width, (face.bottom-face.top)*size.height),
-                            style = Stroke(width = 3.dp.toPx())
-                        )
+                        val left = face.left * size.width
+                        val top = face.top * size.height
+                        val width = (face.right-face.left) * size.width
+                        val height = (face.bottom-face.top) * size.height
+                        val color = when (look) {
+                            FaceLook.TRACK -> Color(0xFF16A5FF)
+                            FaceLook.NEON -> Color(0xFF00E5FF)
+                            FaceLook.ART -> Color(0xFFFF4FA3)
+                            FaceLook.HOLO -> Color(0xFFB388FF)
+                        }
+                        drawRoundRect(color, androidx.compose.ui.geometry.Offset(left, top),
+                            androidx.compose.ui.geometry.Size(width, height),
+                            androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()), style = Stroke(3.dp.toPx()))
+                        val eyeY = top + height * 0.38f
+                        val eyeRadius = (width * 0.055f).coerceIn(4.dp.toPx(), 12.dp.toPx())
+                        drawCircle(color, eyeRadius, androidx.compose.ui.geometry.Offset(left + width * 0.32f, eyeY), style = Stroke(2.dp.toPx()))
+                        drawCircle(color, eyeRadius, androidx.compose.ui.geometry.Offset(left + width * 0.68f, eyeY), style = Stroke(2.dp.toPx()))
+                        drawCircle(color, eyeRadius * 0.55f, androidx.compose.ui.geometry.Offset(left + width * 0.5f, top + height * 0.55f))
+                        drawArc(color, 0f, 180f, false,
+                            androidx.compose.ui.geometry.Offset(left + width * 0.32f, top + height * 0.66f),
+                            androidx.compose.ui.geometry.Size(width * 0.36f, height * 0.18f), style = Stroke(2.dp.toPx()))
+                        if (look == FaceLook.HOLO) {
+                            drawCircle(color.copy(alpha = 0.45f), width * 0.62f,
+                                androidx.compose.ui.geometry.Offset(left + width / 2f, top + height / 2f), style = Stroke(2.dp.toPx()))
+                        }
                     }
                 }
             }
         }
         Text(status, color = Color(0xFF087BDE), style = MaterialTheme.typography.bodySmall)
-        Text("Détection locale des contours et repères. Les effets de remplacement/stylisation nécessitent encore des poids IA compatibles.", style = MaterialTheme.typography.bodySmall)
+        Text("Surimpressions graphiques de démonstration. Le remplacement réel du visage et les effets IA pixel par pixel nécessitent encore un modèle facial validé.", style = MaterialTheme.typography.bodySmall)
     }
 }
