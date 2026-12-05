@@ -1,3 +1,6 @@
+import java.net.URL
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -56,7 +59,7 @@ val downloadFaceStylizerModels by tasks.registering {
                 target.parentFile.mkdirs()
                 val temporary = target.resolveSibling("$name.download")
                 try {
-                    java.net.URL(source).openStream().use { input ->
+                    URL(source).openStream().use { input ->
                         temporary.outputStream().use { output -> input.copyTo(output) }
                     }
                     check(temporary.length() >= 100_000L) { "Face Stylizer download incomplete: $name" }
@@ -64,7 +67,7 @@ val downloadFaceStylizerModels by tasks.registering {
                 } finally { temporary.delete() }
             }
             check(target.length() >= 100_000L) { "Face Stylizer model missing or invalid: $name" }
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val digest = MessageDigest.getInstance("SHA-256")
                 .digest(target.readBytes()).joinToString("") { "%02x".format(it) }
             logger.lifecycle("Face Stylizer asset $name SHA-256 $digest")
         }
@@ -79,10 +82,10 @@ val downloadFaceLandmarker by tasks.registering {
         val target = modelFile.asFile
         if (!target.exists()) {
             target.parentFile.mkdirs()
-            val url = java.net.URL("https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task")
+            val url = URL("https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task")
             url.openStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
         }
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val digest = MessageDigest.getInstance("SHA-256")
             .digest(target.readBytes()).joinToString("") { "%02x".format(it) }
         val expected = "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
         check(digest == expected) { "Face Landmarker model checksum mismatch: $digest" }
