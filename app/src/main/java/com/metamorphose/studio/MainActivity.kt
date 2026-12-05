@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -152,7 +153,7 @@ private fun StudioApp(){
     } catch(e:Exception) { status="Modèle indisponible : ${e.message ?: e.javaClass.simpleName}" }
     finally { working=false }
    }
-  },modifier=Modifier.fillMaxWidth()){Text(if(working)"Traitement…" "Appliquer la transformation IA")}
+  },modifier=Modifier.fillMaxWidth()){Text(if(working) "Traitement…" else "Appliquer la transformation IA")}
   result?.let { Image(bitmap=it.asImageBitmap(),contentDescription="Portrait stylisé par IA",modifier=Modifier.fillMaxWidth().heightIn(max=420.dp)) }
   Text(status,fontSize=12.sp,color=Blue)
  }
