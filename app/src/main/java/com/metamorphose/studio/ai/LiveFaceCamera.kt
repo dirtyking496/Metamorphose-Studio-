@@ -28,7 +28,7 @@ import com.google.mlkit.vision.face.FaceDetectorOptions
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-private data class FaceBox(val left: Float, val top: Float, val right: Float, val bottom: Float)
+private data class FaceOverlay(val left: Float, val top: Float, val right: Float, val bottom: Float, val contours: Map<Int, List<androidx.compose.ui.geometry.Offset>>)
 private enum class FaceLook(val title: String) { TRACK("Suivi"), NEON("Néon"), ART("Artistique"), HOLO("Halo 3D") }
 
 @Composable
@@ -91,8 +91,16 @@ fun LiveFaceCamera(modifier: Modifier = Modifier) {
                                             val h = image.height.toFloat().coerceAtLeast(1f)
                                             boxes = faces.map { face ->
                                                 val b = face.boundingBox
-                                                FaceBox((b.left / w).coerceIn(0f,1f), (b.top / h).coerceIn(0f,1f),
-                                                    (b.right / w).coerceIn(0f,1f), (b.bottom / h).coerceIn(0f,1f))
+                                                val contours = face.allContours.associate { contour ->
+                                                    contour.faceContourType to contour.points.map { point ->
+                                                        androidx.compose.ui.geometry.Offset(
+                                                            (point.x / w).coerceIn(0f, 1f),
+                                                            (point.y / h).coerceIn(0f, 1f)
+                                                        )
+                                                    }
+                                                }
+                                                FaceOverlay((b.left / w).coerceIn(0f,1f), (b.top / h).coerceIn(0f,1f),
+                                                    (b.right / w).coerceIn(0f,1f), (b.bottom / h).coerceIn(0f,1f), contours)
                                             }
                                             status = if (faces.isEmpty()) "Aucun visage détecté" else "${faces.size} visage(s) suivi(s) • repères faciaux actifs"
                                         }
@@ -128,14 +136,15 @@ fun LiveFaceCamera(modifier: Modifier = Modifier) {
                         drawRoundRect(color, androidx.compose.ui.geometry.Offset(left, top),
                             androidx.compose.ui.geometry.Size(width, height),
                             androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()), style = Stroke(3.dp.toPx()))
-                        val eyeY = top + height * 0.38f
-                        val eyeRadius = (width * 0.055f).coerceIn(4.dp.toPx(), 12.dp.toPx())
-                        drawCircle(color, eyeRadius, androidx.compose.ui.geometry.Offset(left + width * 0.32f, eyeY), style = Stroke(2.dp.toPx()))
-                        drawCircle(color, eyeRadius, androidx.compose.ui.geometry.Offset(left + width * 0.68f, eyeY), style = Stroke(2.dp.toPx()))
-                        drawCircle(color, eyeRadius * 0.55f, androidx.compose.ui.geometry.Offset(left + width * 0.5f, top + height * 0.55f))
-                        drawArc(color, 0f, 180f, false,
-                            androidx.compose.ui.geometry.Offset(left + width * 0.32f, top + height * 0.66f),
-                            androidx.compose.ui.geometry.Size(width * 0.36f, height * 0.18f), style = Stroke(2.dp.toPx()))
+                        face.contours.values.forEach { points ->
+                            if (points.size > 1) {
+                                val path = androidx.compose.ui.graphics.Path().apply {
+                                    moveTo(points.first().x * size.width, points.first().y * size.height)
+                                    points.drop(1).forEach { lineTo(it.x * size.width, it.y * size.height) }
+                                }
+                                drawPath(path, color, style = Stroke(2.dp.toPx()))
+                            }
+                        }
                         if (look == FaceLook.HOLO) {
                             drawCircle(color.copy(alpha = 0.45f), width * 0.62f,
                                 androidx.compose.ui.geometry.Offset(left + width / 2f, top + height / 2f), style = Stroke(2.dp.toPx()))
@@ -145,6 +154,6 @@ fun LiveFaceCamera(modifier: Modifier = Modifier) {
             }
         }
         Text(status, color = Color(0xFF087BDE), style = MaterialTheme.typography.bodySmall)
-        Text("Surimpressions graphiques de démonstration. Le remplacement réel du visage et les effets IA pixel par pixel nécessitent encore un modèle facial validé.", style = MaterialTheme.typography.bodySmall)
+        Text("Contours des yeux, du nez, des lèvres et du visage issus des points ML Kit. Les filtres de couleur sont des surimpressions; le remplacement génératif du visage demande un modèle dédié.", style = MaterialTheme.typography.bodySmall)
     }
 }
